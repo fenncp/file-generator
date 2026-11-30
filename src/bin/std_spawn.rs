@@ -6,7 +6,7 @@ use std::io;
 use std::time::Instant;
 
 
-use tokio::sync::Semaphore;
+use tokio::{sync::Semaphore, task::JoinHandle};
 use std::sync::Arc;
 
 use thiserror::Error;
@@ -38,7 +38,7 @@ pub async fn run() {
         std::process::exit(1);
     }
 
-    println!("Time taken for All Files Generation: {:?}", start.elapsed());
+    println!("Time taken for Std Spawn: {:?}", start.elapsed());
 }
 
 async fn generate_files(
@@ -68,7 +68,7 @@ async fn generate_files(
     ]);
         
         // File generation logic goes here
-    let mut handles: Vec<tokio::task::JoinHandle<Result<(), FileGenError>>> = vec![];
+    let mut handles: Vec<JoinHandle<Result<(), FileGenError>>> = vec![];
 
     for i in 0..file_count {
         let output_dir = output_dir.to_string();
@@ -93,7 +93,6 @@ async fn generate_files(
 fn write_to_file(output_dir: &str, file_size_bytes: u64, words: &[&str], file_name: &str) -> Result<(), FileGenError> {
     let mut remaining_bytes = file_size_bytes;
     let path = format!("{}/{}", output_dir, file_name);
-    eprintln!("Path: {path} -- File: {file_name}");
 
     let file = OpenOptions::new()
         .create(true)

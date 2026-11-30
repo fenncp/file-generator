@@ -39,7 +39,7 @@ pub async fn run() {
         std::process::exit(1);
     }
 
-    println!("Time taken for All Files Generation: {:?}", start.elapsed());
+    println!("Time taken for Spawn Blocking: {:?}", start.elapsed());
 }
 
 async fn generate_files(
@@ -96,7 +96,6 @@ async fn generate_files(
 fn write_to_file(output_dir: &str, file_size_bytes: u64, words: &[&str], file_name: &str) -> Result<(), FileGenError> {
     let mut remaining_bytes = file_size_bytes;
     let path = format!("{}/{}", output_dir, file_name);
-    eprintln!("Path: {path} -- File: {file_name}");
 
     let file = OpenOptions::new()
         .create(true)

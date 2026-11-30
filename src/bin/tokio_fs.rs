@@ -40,7 +40,7 @@ pub async fn run() {
         std::process::exit(1);
     }
 
-    println!("Time taken for All Files Generation: {:?}", start.elapsed());
+    println!("Time taken for Tokio FS: {:?}", start.elapsed());
 }
 
 async fn generate_files(
@@ -97,8 +97,6 @@ async fn generate_files(
 
 async fn write_to_file(path: &PathBuf, file_size_bytes: u64, words: &[&str]) -> Result<(), FileGenError> {
     let mut remaining_bytes = file_size_bytes;
-    
-    eprintln!("Path: {}", path.to_str().unwrap());
 
     let file = OpenOptions::new()
         .create(true)
