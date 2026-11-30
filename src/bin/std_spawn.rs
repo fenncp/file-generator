@@ -24,7 +24,7 @@ pub async fn run() {
 
     let args: Vec<String> = env::args().collect();
 
-    if args.len() < 4 {
+    if args.len() != 4 {
         eprintln!("Usage: <output_dir> <file_size_kb> <file_count>");
         std::process::exit(1);
     }
@@ -33,12 +33,17 @@ pub async fn run() {
     let file_size: u64 = args[2].parse().expect("Invalid File Size");
     let file_count: u64 = args[3].parse().expect("Invalid File Count");
 
+    if file_size == 0 || file_count == 0 {
+        eprintln!("Invalid Args");
+        std::process::exit(1);
+    }
+
     if let Err(err) = generate_files(output_dir, file_size, file_count).await {
         eprintln!("Error: {err}");
         std::process::exit(1);
     }
 
-    println!("Time taken for Std Spawn: {:?}", start.elapsed());
+    println!("Time taken for Spawn Blocking: {:?}", start.elapsed());
 }
 
 async fn generate_files(
@@ -76,7 +81,13 @@ async fn generate_files(
         let words = Arc::clone(&words);
 
         handles.push(tokio::spawn(async move {
-            let _permit = semaphore.acquire().await.unwrap();
+            let _permit = match semaphore.acquire().await {
+                Ok(permit) => permit,
+                Err(err) => {
+                    eprintln!("Failed to acquire semaphore permit: {}", err);
+                    std::process::exit(1);
+                }
+            };
             write_to_file(&output_dir, file_size_bytes, &words, format!("file_{i}").as_str())?;
             Ok(())
         }));

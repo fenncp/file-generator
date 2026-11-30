@@ -25,7 +25,7 @@ pub async fn run() {
 
     let args: Vec<String> = env::args().collect();
 
-    if args.len() < 4 {
+    if args.len() != 4 {
         eprintln!("Usage: <output_dir> <file_size_kb> <file_count>");
         std::process::exit(1);
     }
@@ -33,6 +33,11 @@ pub async fn run() {
     let output_dir = &args[1];
     let file_size: u64 = args[2].parse().expect("Invalid File Size");
     let file_count: u64 = args[3].parse().expect("Invalid File Count");
+
+    if file_size == 0 || file_count == 0 {
+        eprintln!("Invalid Args");
+        std::process::exit(1);
+    }
 
     if let Err(err) = generate_files(output_dir, file_size, file_count).await {
         eprintln!("Error: {err}");
@@ -75,8 +80,13 @@ async fn generate_files(
         let output_dir = output_dir.to_string();
         let semaphore = Arc::clone(&semaphore);
         let words = Arc::clone(&words);
-
-        let permit = semaphore.clone().acquire_owned().await.unwrap();
+        let permit = match semaphore.clone().acquire_owned().await {
+            Ok(permit) => permit,
+            Err(err) => {
+                eprintln!("Failed to acquire semaphore permit: {}", err);
+                std::process::exit(1);
+            }
+        };
 
         handles.push(spawn_blocking(move || {
             let _permit = permit;
