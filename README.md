@@ -9,7 +9,7 @@ Compare three filesystem I/O approaches:
 ## Run
 
 ```bash
-cargo run -- ./data/100MB 102400 100  // Uses spawn blocking by default
+cargo run --release -- ./data/100MB 102400 100  // Uses spawn blocking by default
 
 cargo run --release --bin std_spawn -- ./data/100MB 102400 100
 
