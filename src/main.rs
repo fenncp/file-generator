@@ -1,18 +1,18 @@
-use std::{
-    env, 
-    io, 
-    time::Instant, 
-    sync::Arc,
-    path::PathBuf,
-};
+use std::env;
+use std::fs;
+use std::fs::OpenOptions;
+use std::io::{BufWriter, Write};
+use std::io;
+use std::time::Instant;
 
-use tokio::{sync::Semaphore, task::JoinHandle};
-use tokio::{
-    fs::{self, OpenOptions},
-    io::{AsyncWriteExt, BufWriter},
-};
+
+use tokio::sync::Semaphore;
+use tokio::task::spawn_blocking;
+
+use std::sync::Arc;
 
 use thiserror::Error;
+
 
 #[derive(Debug, Error)]
 pub enum FileGenError {
@@ -54,8 +54,7 @@ async fn generate_files(
     let semaphore = Arc::new(Semaphore::new(threads_count));
     
     // Create output directory if it does not exist
-    fs::create_dir_all(output_dir).await?;
-
+    fs::create_dir_all(output_dir)?;
     let file_size_bytes = 1024 * file_size; // Convert from KB to Bytes
     
     let words: Arc<Vec<&str>> = Arc::new(vec![
@@ -70,20 +69,20 @@ async fn generate_files(
         "cascade", "driftwood", "ember", "firefly", "gossamer", "hurricane", "indigo", "juniper", "kaleidoscope", "lighthouse",
         "monsoon", "obsidian", "prism", "resonance", "silhouette", "tapestry", "undertow", "velvet", "wanderlust", "cypress"
     ]);
-    
-    // File generation logic goes here
-    let mut handles: Vec<JoinHandle<Result<(), FileGenError>>> = vec![];
+        
+        // File generation logic goes here
+    let mut handles: Vec<tokio::task::JoinHandle<Result<(), FileGenError>>> = vec![];
 
     for i in 0..file_count {
-        let file_name = format!("file_{i}");
         let output_dir = output_dir.to_string();
         let semaphore = Arc::clone(&semaphore);
         let words = Arc::clone(&words);
-        let path = PathBuf::from(output_dir).join(file_name);
 
-        handles.push(tokio::spawn(async move {
-            let _permit = semaphore.acquire().await.unwrap();
-            write_to_file(&path, file_size_bytes, &words).await?;
+        let permit = semaphore.clone().acquire_owned().await.unwrap();
+
+        handles.push(spawn_blocking(move || {
+            let _permit = permit;
+            write_to_file(&output_dir, file_size_bytes, &words, format!("file_{i}").as_str())?;
             Ok(())
         }));
     }
@@ -96,17 +95,16 @@ async fn generate_files(
     Ok(())
 }
 
-async fn write_to_file(path: &PathBuf, file_size_bytes: u64, words: &[&str]) -> Result<(), FileGenError> {
+fn write_to_file(output_dir: &str, file_size_bytes: u64, words: &[&str], file_name: &str) -> Result<(), FileGenError> {
     let mut remaining_bytes = file_size_bytes;
-    
-    eprintln!("Path: {}", path.to_str().unwrap());
+    let path = format!("{}/{}", output_dir, file_name);
+    eprintln!("Path: {path} -- File: {file_name}");
 
     let file = OpenOptions::new()
         .create(true)
         .truncate(true)
         .write(true)
-        .open(path)
-        .await?;
+        .open(path)?;
 
     let mut writer = BufWriter::new(file);
 
@@ -114,12 +112,12 @@ async fn write_to_file(path: &PathBuf, file_size_bytes: u64, words: &[&str]) -> 
         let num = rand::random_range(0..words.len());
         let word = words[num];
 
-        writer.write_all(word.as_bytes()).await?;
+        writer.write_all(word.as_bytes())?;
 
         remaining_bytes = remaining_bytes.saturating_sub(word.as_bytes().len() as u64);
     }
 
-    writer.flush().await?;
+    writer.flush()?;
 
     Ok(())
 }
