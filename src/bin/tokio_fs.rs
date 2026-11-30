@@ -21,8 +21,7 @@ pub enum FileGenError {
 }
 
 
-#[tokio::main]
-async fn main() {
+pub async fn run() {
     let start = Instant::now();
 
     let args: Vec<String> = env::args().collect();
@@ -122,4 +121,10 @@ async fn write_to_file(path: &PathBuf, file_size_bytes: u64, words: &[&str]) -> 
     writer.flush().await?;
 
     Ok(())
+}
+
+
+#[tokio::main]
+async fn main() {
+    run().await;
 }
