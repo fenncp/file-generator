@@ -43,7 +43,7 @@ pub async fn run() {
         std::process::exit(1);
     }
 
-    println!("Time taken for Spawn Blocking: {:?}", start.elapsed());
+    println!("Time taken for std::fs + tokio::spawn: {:?}", start.elapsed());
 }
 
 async fn generate_files(
