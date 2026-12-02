@@ -10,6 +10,9 @@ use tokio::task::spawn_blocking;
 
 use std::sync::Arc;
 
+#[path = "../disk.rs"]
+mod disk;
+
 use thiserror::Error;
 
 
@@ -17,6 +20,9 @@ use thiserror::Error;
 pub enum FileGenError {
     #[error("File operation failed: {0}")]
     FileError(#[from] io::Error),
+
+    #[error(transparent)]
+    DiskSpace(#[from] disk::DiskSpaceError),
 }
 
 
@@ -72,6 +78,10 @@ async fn generate_files(
         "cascade", "driftwood", "ember", "firefly", "gossamer", "hurricane", "indigo", "juniper", "kaleidoscope", "lighthouse",
         "monsoon", "obsidian", "prism", "resonance", "silhouette", "tapestry", "undertow", "velvet", "wanderlust", "cypress"
     ]);
+
+    // Each file may overshoot its size by up to one word, so budget for the longest one.
+    let max_word_len = words.iter().map(|w| w.len() as u64).max().unwrap_or(0);
+    disk::ensure_space(output_dir, file_size_bytes + max_word_len, file_count)?;
         
         // File generation logic goes here
     let mut handles: Vec<tokio::task::JoinHandle<Result<(), FileGenError>>> = vec![];
