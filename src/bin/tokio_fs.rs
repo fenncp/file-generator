@@ -1,5 +1,4 @@
 use std::{
-    env, 
     io, 
     time::Instant, 
     sync::Arc,
@@ -11,6 +10,9 @@ use tokio::{
     fs::{self, OpenOptions},
     io::{AsyncWriteExt, BufWriter},
 };
+
+#[path = "../args.rs"]
+mod args;
 
 #[path = "../disk.rs"]
 mod disk;
@@ -29,23 +31,20 @@ pub enum FileGenError {
 pub async fn run() {
     let start = Instant::now();
 
-    let args: Vec<String> = env::args().collect();
+    let args = args::parse();
+    let output_dir = &args.output_dir;
+    let file_size_bytes = args.file_size_bytes;
+    let file_count = args.file_count;
 
-    if args.len() != 4 {
-        eprintln!("Usage: <output_dir> <file_size_kb> <file_count>");
-        std::process::exit(1);
-    }
+    println!(
+        "Generating Files - Output Dir - {}, File Size: {}, Files Count: {}, Total: ~{}",
+        output_dir,
+        args::human_size(file_size_bytes),
+        file_count,
+        args::human_size(file_size_bytes.saturating_mul(file_count))
+    );
 
-    let output_dir = &args[1];
-    let file_size: u64 = args[2].parse().expect("Invalid File Size");
-    let file_count: u64 = args[3].parse().expect("Invalid File Count");
-
-    if file_size == 0 || file_count == 0 {
-        eprintln!("Invalid Args");
-        std::process::exit(1);
-    }
-
-    if let Err(err) = generate_files(output_dir, file_size, file_count).await {
+    if let Err(err) = generate_files(output_dir, file_size_bytes, file_count).await {
         eprintln!("Error: {err}");
         std::process::exit(1);
     }
@@ -55,7 +54,7 @@ pub async fn run() {
 
 async fn generate_files(
     output_dir: &str,
-    file_size: u64,
+    file_size_bytes: u64,
     file_count: u64,
 ) -> Result<(), FileGenError> {
     let threads_count = 16; // Seems ideal based on testing with different numbers
@@ -65,7 +64,6 @@ async fn generate_files(
     // Create output directory if it does not exist
     fs::create_dir_all(output_dir).await?;
 
-    let file_size_bytes = 1024 * file_size; // Convert from KB to Bytes
     
     let words: Arc<Vec<&str>> = Arc::new(vec![
         "apple", "breeze", "candle", "dolphin", "eclipse", "feather", "galaxy", "harbor", "island", "jungle",
