@@ -45,6 +45,8 @@ pub async fn run() {
         std::process::exit(1);
     }
 
+    println!("Generating Files - Output Dir - {}, File Size: {} KB, Files Count: {}", output_dir, file_size, file_count);
+
     if let Err(err) = generate_files(output_dir, file_size, file_count).await {
         eprintln!("Error: {err}");
         std::process::exit(1);
