@@ -12,7 +12,7 @@ use tokio::{
 };
 
 #[path = "../args.rs"]
-mod args;
+pub mod args;
 
 #[path = "../disk.rs"]
 mod disk;
@@ -28,10 +28,9 @@ pub enum FileGenError {
     DiskSpace(#[from] disk::DiskSpaceError),
 }
 
-pub async fn run() {
+pub async fn run(args: args::Args) {
     let start = Instant::now();
 
-    let args = args::parse();
     let output_dir = &args.output_dir;
     let file_size_bytes = args.file_size_bytes;
     let file_count = args.file_count;
@@ -142,5 +141,5 @@ async fn write_to_file(path: &PathBuf, file_size_bytes: u64, words: &[&str]) -> 
 
 #[tokio::main]
 async fn main() {
-    run().await;
+    run(args::parse()).await;
 }

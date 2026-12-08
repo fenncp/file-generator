@@ -20,23 +20,28 @@ pub struct Args {
     pub file_count: u64,
 }
 
-/// Parses the command-line arguments. Prints the usage and exits if they are invalid.
+/// Parses the program's own command-line arguments. Prints the usage and exits if they are invalid.
+/// Used by the standalone binaries (`--bin spawn_blocking` etc.).
+#[allow(dead_code)] // main.rs uses `parse_from` instead.
 pub fn parse() -> Args {
-    let args: Vec<String> = env::args().collect();
+    let args: Vec<String> = env::args().skip(1).collect();
+    parse_from(&args).unwrap_or_else(|| exit_with_usage())
+}
 
-    if args.len() != 4 {
-        exit_with_usage();
-    }
+/// Parses `[output_dir, file_size, file_count | total_size]`. Returns `None` if they are invalid.
+pub fn parse_from(args: &[String]) -> Option<Args> {
+    let [output_dir, file_size, count_or_total] = args else {
+        return None;
+    };
 
-    let output_dir = args[1].clone();
-    let file_size_bytes = parse_file_size(&args[2]).unwrap_or_else(|| exit_with_usage());
-    let file_count = parse_file_count(&args[3], file_size_bytes).unwrap_or_else(|| exit_with_usage());
+    let file_size_bytes = parse_file_size(file_size)?;
+    let file_count = parse_file_count(count_or_total, file_size_bytes)?;
 
     if file_size_bytes == 0 || file_count == 0 {
-        exit_with_usage();
+        return None;
     }
 
-    Args { output_dir, file_size_bytes, file_count }
+    Some(Args { output_dir: output_dir.clone(), file_size_bytes, file_count })
 }
 
 /// Formats a byte count for printing, e.g. `1536` -> `"1.50 KB"`.
@@ -100,6 +105,7 @@ fn unit_to_bytes(unit: &str) -> Option<u64> {
     }
 }
 
+#[allow(dead_code)] // Only reached through `parse`.
 fn exit_with_usage() -> ! {
     eprintln!("Usage: <output_dir> <file_size> <file_count | total_size>");
     eprintln!("  e.g. ./data/out 1MB 100     -> 100 files of 1 MB");
